@@ -27,6 +27,21 @@ const PHYSICS_DEFAULTS = {
 
 // Expression-based cell scaling (for independent receptor concentrations)
 const EXPRESSION_SCALING = {
+  // Normalise every tissue to the same total expression before deriving cell geometry.
+  //
+  // Binding depends only on each colour's SHARE of the membrane (r_c / sum r), which
+  // normalising leaves untouched — so targeting, affinity and selectivity are unchanged.
+  // What it removes is an unintended capacity difference: receptor count is
+  // round(r_c * maxReceptorsPerColor) summed, so a tissue that happened to be authored
+  // with high totals got more binding sites, a larger cell and finer membrane
+  // resolution than one authored with low totals. Across the shipped puzzles that ran
+  // 29 to 80 receptors — a healthy tissue could carry 54% more binding sites than the
+  // tumour purely as an authoring artifact.
+  //
+  // Set normalizeExpression false to restore the old expression-scaled behaviour.
+  normalizeExpression: true,
+  normalizedTotal: 2.5,    // Target sum of the 6 concentrations (~50 receptors, ~7px spacing)
+
   minSizeFactor: 0.6,      // Size multiplier at expression 0
   maxSizeFactor: 1.2,      // Size multiplier at expression 6
   maxExpression: 6,        // Maximum total expression (6 colors × 1.0 each)

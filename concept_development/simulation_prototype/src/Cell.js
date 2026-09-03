@@ -22,27 +22,8 @@ class Cell {
     this.deathDuration = 180; // 3 seconds at 60fps
     this.deathSegments = [];  // Membrane line segments flying apart
 
-    // Store receptor concentrations
-    this.receptorConcentrations = receptorConcentrations || [0, 0, 0, 0, 0, 0];
-    this.totalExpression = this.receptorConcentrations.reduce((sum, c) => sum + (c || 0), 0);
-
-    // Calculate total receptors needed (each color gets its full allocation)
-    const maxPerColor = PHYSICS_DEFAULTS.maxReceptorsPerColor;
-    this.totalReceptorsNeeded = 0;
-    for (let i = 0; i < 6; i++) {
-      this.totalReceptorsNeeded += Math.round((this.receptorConcentrations[i] || 0) * maxPerColor);
-    }
-
-    // Scale size based on expression (0.6x to 1.2x)
-    const { minSizeFactor, maxSizeFactor, maxExpression } = EXPRESSION_SCALING;
-    const expressionRatio = Math.min(this.totalExpression / maxExpression, 1);
-    this.sizeFactor = minSizeFactor + expressionRatio * (maxSizeFactor - minSizeFactor);
-    this.radius = baseRadius * this.sizeFactor;
-
-    // Shape points must accommodate all receptors needed
-    // Use at least minShapePoints, but scale up if more receptors are needed
-    const { minShapePoints } = EXPRESSION_SCALING;
-    this.numShapePoints = Math.max(minShapePoints, this.totalReceptorsNeeded);
+    // Receptor budget, size and membrane resolution
+    this._applyConcentrations(receptorConcentrations, baseRadius);
 
     // Generate shape — Perlin amplitude differs for tumor (lumpy) vs. normal (gently irregular)
     const noiseAmp = this.isTumor
@@ -92,6 +73,55 @@ class Cell {
       });
     }
     return points;
+  }
+
+  /**
+   * Derive receptor budget, size and membrane resolution from a tissue's concentrations.
+   *
+   * Shared by the constructor and updateConcentrations, which previously carried
+   * identical copies of this arithmetic.
+   *
+   * When EXPRESSION_SCALING.normalizeExpression is on, the concentration vector is first
+   * scaled to a fixed total. Binding responds only to each colour's share of the
+   * membrane (r_c / sum r), and scaling preserves every share exactly, so targeting is
+   * untouched; what it equalises is receptor COUNT, cell radius and shape resolution,
+   * which otherwise tracked however large the authored numbers happened to be. Cells
+   * still vary in size within a tissue, because baseRadius is randomised per cell — what
+   * goes away is the systematic size difference BETWEEN tissues.
+   *
+   * this.receptorConcentrations holds the normalised vector actually used for allocation;
+   * this.rawConcentrations preserves what the puzzle file specified.
+   */
+  _applyConcentrations(receptorConcentrations, baseRadius) {
+    const raw = receptorConcentrations || [0, 0, 0, 0, 0, 0];
+    this.rawConcentrations = raw.slice();
+
+    const rawTotal = raw.reduce((sum, c) => sum + (c || 0), 0);
+    const { normalizeExpression, normalizedTotal } = EXPRESSION_SCALING;
+
+    if (normalizeExpression && rawTotal > 1e-6) {
+      const k = normalizedTotal / rawTotal;
+      this.receptorConcentrations = raw.map(c => (c || 0) * k);
+    } else {
+      this.receptorConcentrations = raw.slice();
+    }
+    this.totalExpression = this.receptorConcentrations.reduce((sum, c) => sum + (c || 0), 0);
+
+    // Receptor budget: each colour gets its full allocation
+    const maxPerColor = PHYSICS_DEFAULTS.maxReceptorsPerColor;
+    this.totalReceptorsNeeded = 0;
+    for (let i = 0; i < 6; i++) {
+      this.totalReceptorsNeeded += Math.round((this.receptorConcentrations[i] || 0) * maxPerColor);
+    }
+
+    // Size from expression (constant across tissues once normalised)
+    const { minSizeFactor, maxSizeFactor, maxExpression, minShapePoints } = EXPRESSION_SCALING;
+    const expressionRatio = Math.min(this.totalExpression / maxExpression, 1);
+    this.sizeFactor = minSizeFactor + expressionRatio * (maxSizeFactor - minSizeFactor);
+    this.radius = baseRadius * this.sizeFactor;
+
+    // Shape points must accommodate every receptor
+    this.numShapePoints = Math.max(minShapePoints, this.totalReceptorsNeeded);
   }
 
   // Allocate Y-shaped receptors around the cell membrane
@@ -1135,25 +1165,7 @@ class Cell {
 
   // Update receptor concentrations and regenerate cell (size, shape, receptors)
   updateConcentrations(receptorConcentrations, baseRadius) {
-    this.receptorConcentrations = receptorConcentrations || [0, 0, 0, 0, 0, 0];
-    this.totalExpression = this.receptorConcentrations.reduce((sum, c) => sum + (c || 0), 0);
-
-    // Calculate total receptors needed (each color gets its full allocation)
-    const maxPerColor = PHYSICS_DEFAULTS.maxReceptorsPerColor;
-    this.totalReceptorsNeeded = 0;
-    for (let i = 0; i < 6; i++) {
-      this.totalReceptorsNeeded += Math.round((this.receptorConcentrations[i] || 0) * maxPerColor);
-    }
-
-    // Recalculate size factor
-    const { minSizeFactor, maxSizeFactor, maxExpression } = EXPRESSION_SCALING;
-    const expressionRatio = Math.min(this.totalExpression / maxExpression, 1);
-    this.sizeFactor = minSizeFactor + expressionRatio * (maxSizeFactor - minSizeFactor);
-    this.radius = baseRadius * this.sizeFactor;
-
-    // Shape points must accommodate all receptors needed
-    const { minShapePoints } = EXPRESSION_SCALING;
-    this.numShapePoints = Math.max(minShapePoints, this.totalReceptorsNeeded);
+    this._applyConcentrations(receptorConcentrations, baseRadius);
 
     // Regenerate shape and receptors with the appropriate noise amplitude
     const noiseAmp = this.isTumor
