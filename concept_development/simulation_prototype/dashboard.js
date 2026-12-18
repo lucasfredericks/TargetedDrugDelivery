@@ -66,6 +66,15 @@
           }
         }
         updateBarGraph();
+      } else if (msg.type === 'sync_request') {
+        // A results screen (results.html) just opened: tell it the current puzzle and
+        // ligands. Sent as 'state', not 'params', so simulation windows ignore it.
+        channel.postMessage({
+          type: 'state',
+          ligandPositions: ligandSlots.slice(0,6),
+          toxicity: toxicity,
+          puzzle: window.currentPuzzle || null
+        });
       }
     };
   }

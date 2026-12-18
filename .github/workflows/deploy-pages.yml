@@ -27,10 +27,18 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # The site is the simulation folder plus a copy of the exhibit's results-screen
+      # files, which results.html runs unchanged (see results_bridge.js).
+      - name: Assemble site
+        run: |
+          mkdir -p _site/pi_display
+          cp -r concept_development/simulation_prototype/. _site/
+          cp pi/static/display.js pi/static/display.css _site/pi_display/
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: concept_development/simulation_prototype
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment

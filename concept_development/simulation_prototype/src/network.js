@@ -251,8 +251,10 @@ class NetworkClient {
       } else if (this.socket?.connected) {
         this.socket.emit("test_complete", { finalStats: finalStats });
       }
+    } else if (this.mode === "broadcast" && this.broadcastChannel) {
+      // Dev/website mode only: lets results.html show the test as finished.
+      this.broadcastChannel.postMessage({ type: "test_complete", finalStats: finalStats });
     }
-    // No equivalent in BroadcastChannel mode
   }
 
   /** Check if operating in exhibit (Socket.IO) mode. */

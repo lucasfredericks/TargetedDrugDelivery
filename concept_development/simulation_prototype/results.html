@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Browser-only copy of the exhibit's results screen (pi/templates/display.html).
+
+  It runs the Pi's own pi/static/display.js and display.css UNCHANGED. In place of the
+  Socket.IO connection to the Pi, results_bridge.js supplies a stand-in io() that turns
+  the dashboard's and simulation's BroadcastChannel messages into the events the Pi
+  would send. The exhibit never loads this page.
+
+  The markup below mirrors display.html: if you change that template's element ids,
+  change them here too.
+
+  display.js/.css are found at pi_display/ on GitHub Pages (the deploy workflow copies
+  them there) and at ../../pi/static/ in a repo checkout.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Targeted Drug Delivery - Results</title>
+    <link id="display-css" rel="stylesheet" href="pi_display/display.css"
+          onerror="this.onerror=null; this.href='../../pi/static/display.css';">
+</head>
+<body>
+    <header>
+        <h1>Targeted Drug Delivery</h1>
+        <span id="status-badge" class="status-badge status-idle">IDLE</span>
+    </header>
+
+    <main>
+        <div class="panel-left">
+            <!-- Nanoparticle preview -->
+            <div class="card">
+                <h2>Nanoparticle</h2>
+                <canvas id="nanoparticle-canvas" width="200" height="200"></canvas>
+                <div id="ligand-list" class="ligand-list"></div>
+            </div>
+
+            <!-- Puzzle info -->
+            <div class="card">
+                <h2>Puzzle</h2>
+                <div id="puzzle-info">
+                    <div class="waiting-message" style="height:auto;font-size:1em;">
+                        Scan RFID tag to load puzzle
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-right">
+            <div id="results-area" class="results-grid">
+                <div class="waiting-message" style="grid-column:1/-1;">
+                    Scan nanoparticle and puzzle to begin
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <span class="client-count">Clients: <span id="client-count">0</span></span>
+        <span id="connection-status">Connecting...</span>
+    </footer>
+
+    <script src="results_bridge.js"></script>
+    <script>
+      // Load the exhibit's display.js from wherever this copy of the site keeps it.
+      (function load(paths) {
+        const s = document.createElement('script');
+        s.src = paths[0];
+        s.onload = () => window.resultsBridge.start();
+        s.onerror = () => {
+          if (paths.length > 1) return load(paths.slice(1));
+          document.getElementById('connection-status').textContent =
+            'Could not load the results screen (display.js not found)';
+        };
+        document.body.appendChild(s);
+      })(['pi_display/display.js', '../../pi/static/display.js']);
+    </script>
+</body>
+</html>
